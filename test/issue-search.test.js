@@ -11,7 +11,7 @@ function createMockClient(response) {
     client: {
       rest: {
         search: {
-          issues: async (parameters) => {
+          issuesAndPullRequests: async (parameters) => {
             calls.push(parameters);
             if (response instanceof Error) {
               throw response;

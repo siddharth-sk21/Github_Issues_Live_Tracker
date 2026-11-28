@@ -1,6 +1,17 @@
 import express from 'express';
 import { z } from 'zod';
+import { getGitHubIssueDetails } from './github/issue-details.js';
 import { searchGitHubIssues } from './github/issue-search.js';
+
+const issueDetailsParamsSchema = z.object({
+  owner: z
+    .string()
+    .min(1)
+    .max(39)
+    .regex(/^[A-Za-z0-9](?:[A-Za-z0-9-]{0,37}[A-Za-z0-9])?$/),
+  repo: z.string().min(1).max(100).regex(/^[A-Za-z0-9._-]+$/),
+  number: z.coerce.number().int().min(1).max(Number.MAX_SAFE_INTEGER),
+});
 
 const searchQuerySchema = z.object({
   keyword: z
@@ -15,7 +26,10 @@ const searchQuerySchema = z.object({
   perPage: z.coerce.number().int().min(1).max(100).default(20),
 });
 
-export function createApp({ searchIssues = searchGitHubIssues } = {}) {
+export function createApp({
+  searchIssues = searchGitHubIssues,
+  getIssueDetails = getGitHubIssueDetails,
+} = {}) {
   const app = express();
 
   app.get('/api/issues/search', async (request, response, next) => {
@@ -47,6 +61,33 @@ export function createApp({ searchIssues = searchGitHubIssues } = {}) {
     }
   });
 
+  app.get(
+    '/api/issues/:owner/:repo/:number',
+    async (request, response, next) => {
+      const parsedParams = issueDetailsParamsSchema.safeParse(request.params);
+
+      if (!parsedParams.success) {
+        return response.status(400).json({
+          error: {
+            code: 'INVALID_ISSUE_PARAMETERS',
+            message: 'Provide a valid repository owner, name, and issue number.',
+            details: parsedParams.error.issues.map(({ path, message }) => ({
+              field: path.join('.'),
+              message,
+            })),
+          },
+        });
+      }
+
+      try {
+        const issue = await getIssueDetails(parsedParams.data);
+        return response.json(issue);
+      } catch (error) {
+        return next(error);
+      }
+    }
+  );
+
   app.use((error, request, response, next) => {
     if (response.headersSent) {
       return next(error);
@@ -70,11 +111,20 @@ export function createApp({ searchIssues = searchGitHubIssues } = {}) {
       });
     }
 
-    console.error('GitHub issue search failed:', error);
+    if (error.status === 404) {
+      return response.status(404).json({
+        error: {
+          code: 'ISSUE_NOT_FOUND',
+          message: 'Issue not found.',
+        },
+      });
+    }
+
+    console.error('GitHub API request failed:', error);
     return response.status(502).json({
       error: {
         code: 'GITHUB_API_ERROR',
-        message: 'GitHub issue search is currently unavailable.',
+        message: 'The GitHub API request is currently unavailable.',
       },
     });
   });

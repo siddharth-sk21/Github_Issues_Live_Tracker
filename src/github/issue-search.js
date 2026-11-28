@@ -60,7 +60,7 @@ function buildSearchQuery(keyword) {
 
 export function createIssueSearch(client) {
   return async function searchIssues({ keyword, page, perPage }) {
-    const response = await client.rest.search.issues({
+    const response = await client.rest.search.issuesAndPullRequests({
       q: buildSearchQuery(keyword),
       page,
       per_page: perPage,
