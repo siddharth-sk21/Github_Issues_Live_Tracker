@@ -1,50 +1,29 @@
-
 # Engineering Decision Log
 
 ## Project: Open-Source Issue Liveness Finder
 
-This document records significant engineering
-decisions made during project development.
+### 001. Treat issue availability as an evidence question
 
----
+An open issue or an empty assignee list does not prove availability. Missing,
+incomplete, or conflicting evidence must not be presented as certainty; the
+product should prefer an **Unknown** result to an unsupported availability
+claim.
 
-## Decision 001: Validate before implementation
+### 002. Keep search input plain text and filters application-controlled
 
-**Problem**
+Users may search with multiple words, but do not expose GitHub's search
+qualifiers as user-controlled syntax. Quote individual terms and always apply
+the required open-issue and issue-only filters.
 
-GitHub's good-first-issue labels and open/closed
-status do not reliably indicate whether an issue
-is actually available.
+### 003. Separate HTTP handling from GitHub API access
 
-**Initial approach**
+Express validates input and shapes HTTP responses. Separate GitHub services
+call Octokit and normalize API responses, keeping external API details out of
+route handlers.
 
-Manually verify five representative cases from
-the existing 50-issue audit.
+### 004. Build evidence before classification
 
-**Alternatives**
-
-- Start implementing immediately.
-- Audit all 50 issues manually.
-- Verify five representative cases first.
-
-**Decision**
-
-Verify five representative cases before building
-the application.
-
-**Reasoning**
-
-Avoid investing development time in an
-unvalidated problem.
-
-**Risks**
-
-Five cases are insufficient to establish
-statistical accuracy.
-
-**Verification**
-
-Compare manually verified evidence against
-script-generated observations.
-
-**Status:** Pending
+The current backend supports global open-issue search and individual issue
+details. Classification, history, comments, timeline events, and pull-request
+analysis are not implemented; do not infer availability from the current
+endpoints alone.
