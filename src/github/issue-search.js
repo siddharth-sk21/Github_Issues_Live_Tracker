@@ -40,10 +40,28 @@ function normalizeIssue(issue) {
   };
 }
 
+function buildSearchQuery(keyword) {
+  if (typeof keyword !== 'string') {
+    throw new TypeError('Search keyword must be a string.');
+  }
+
+  if (/["\\]/.test(keyword)) {
+    throw new TypeError('Search keyword cannot contain quotes or backslashes.');
+  }
+
+  const terms = keyword.trim().split(/\s+/).filter(Boolean);
+
+  if (terms.length === 0) {
+    throw new TypeError('Search keyword must contain at least one word.');
+  }
+
+  return `${terms.map((term) => `"${term}"`).join(' ')} is:issue is:open`;
+}
+
 export function createIssueSearch(client) {
   return async function searchIssues({ keyword, page, perPage }) {
     const response = await client.rest.search.issues({
-      q: `${keyword} is:issue is:open`,
+      q: buildSearchQuery(keyword),
       page,
       per_page: perPage,
     });

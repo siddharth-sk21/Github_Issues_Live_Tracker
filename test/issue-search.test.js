@@ -41,7 +41,7 @@ const issue = {
   repository_url: 'https://api.github.com/repos/acme/project',
 };
 
-test('searches globally for open issues and normalizes GitHub results', async () => {
+test('searches globally for a normal word and normalizes GitHub results', async () => {
   const { calls, client } = createMockClient({
     total_count: 1,
     incomplete_results: false,
@@ -56,7 +56,7 @@ test('searches globally for open issues and normalizes GitHub results', async ()
   });
 
   assert.deepEqual(calls, [
-    { q: 'documentation is:issue is:open', page: 2, per_page: 10 },
+    { q: '"documentation" is:issue is:open', page: 2, per_page: 10 },
   ]);
   assert.equal(results.totalCount, 1);
   assert.equal(results.incompleteResults, false);
@@ -79,6 +79,59 @@ test('searches globally for open issues and normalizes GitHub results', async ()
     repositoryFullName: 'acme/project',
     repositoryApiUrl: 'https://api.github.com/repos/acme/project',
   });
+});
+
+test('quotes each search word and normalizes repeated whitespace', async () => {
+  const { calls, client } = createMockClient({
+    total_count: 0,
+    incomplete_results: false,
+    items: [],
+  });
+
+  await createIssueSearch(client)({
+    keyword: '  react\t\t hooks  ',
+    page: 1,
+    perPage: 20,
+  });
+
+  assert.equal(calls[0].q, '"react" "hooks" is:issue is:open');
+});
+
+test('quotes syntax-like input as plain-text terms', async () => {
+  const { calls, client } = createMockClient({
+    total_count: 0,
+    incomplete_results: false,
+    items: [],
+  });
+
+  await createIssueSearch(client)({
+    keyword: 'is:closed OR -label:bug repo:owner/name',
+    page: 1,
+    perPage: 20,
+  });
+
+  assert.equal(
+    calls[0].q,
+    '"is:closed" "OR" "-label:bug" "repo:owner/name" is:issue is:open'
+  );
+});
+
+test('rejects empty input, quotation marks, and backslashes before searching', async () => {
+  const { calls, client } = createMockClient({
+    total_count: 0,
+    incomplete_results: false,
+    items: [],
+  });
+  const searchIssues = createIssueSearch(client);
+
+  for (const keyword of ['   \t ', 'react "is:closed', 'react \\ is:closed']) {
+    await assert.rejects(
+      searchIssues({ keyword, page: 1, perPage: 20 }),
+      TypeError
+    );
+  }
+
+  assert.deepEqual(calls, []);
 });
 
 test('returns GitHub metadata and an empty issue list when no issues match', async () => {
