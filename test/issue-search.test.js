@@ -187,6 +187,30 @@ test('rejects invalid search parameters without calling GitHub', async (context)
   assert.equal((await response.json()).error.code, 'INVALID_SEARCH_PARAMETERS');
 });
 
+test('rejects quoted and backslash input with 400 before searching', async (context) => {
+  let called = false;
+  const server = await listen(
+    createApp({
+      searchIssues: async () => {
+        called = true;
+      },
+    })
+  );
+  context.after(() => server.close());
+
+  for (const keyword of ['%22abc%22', 'abc%5Cdef']) {
+    const response = await fetch(
+      `http://127.0.0.1:${server.address().port}/api/issues/search?keyword=${keyword}`
+    );
+    const body = await response.json();
+
+    assert.equal(response.status, 400);
+    assert.equal(body.error.code, 'INVALID_SEARCH_PARAMETERS');
+  }
+
+  assert.equal(called, false);
+});
+
 test('returns a clear API error response when GitHub search fails', async (context) => {
   const server = await listen(
     createApp({

@@ -3,7 +3,14 @@ import { z } from 'zod';
 import { searchGitHubIssues } from './github/issue-search.js';
 
 const searchQuerySchema = z.object({
-  keyword: z.string().trim().min(1).max(256),
+  keyword: z
+    .string()
+    .trim()
+    .min(1)
+    .max(256)
+    .refine((keyword) => !/["\\]/.test(keyword), {
+      message: 'Search keyword cannot contain quotes or backslashes.',
+    }),
   page: z.coerce.number().int().min(1).max(1000).default(1),
   perPage: z.coerce.number().int().min(1).max(100).default(20),
 });
