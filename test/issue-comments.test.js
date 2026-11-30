@@ -65,16 +65,25 @@ test('forwards requested comment pagination to GitHub', async () => {
   assert.equal(requestParameters.per_page, 25);
 });
 
-test('returns comments from the comments endpoint', async (context) => {
+test('forwards pagination and returns comments from the comments endpoint', async (context) => {
   const comments = [{ id: 7, author: 'dev', body: 'I can take this' }];
+  let requestParameters;
   const server = await listen(
-    createApp({ getIssueComments: async () => comments })
+    createApp({
+      getIssueComments: async (parameters) => {
+        requestParameters = parameters;
+        return comments;
+      },
+    })
   );
   context.after(() => server.close());
   const response = await fetch(
-    `http://127.0.0.1:${server.address().port}/api/issues/acme/app/42/comments`
+    `http://127.0.0.1:${server.address().port}/api/issues/acme/app/42/comments?page=2&perPage=25`
   );
 
   assert.equal(response.status, 200);
+  assert.deepEqual(requestParameters, {
+    owner: 'acme', repo: 'app', number: 42, page: 2, perPage: 25,
+  });
   assert.deepEqual(await response.json(), comments);
 });
