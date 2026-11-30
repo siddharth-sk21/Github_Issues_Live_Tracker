@@ -19,4 +19,14 @@ GET /api/issues/search?keyword=documentation&page=1&perPage=20
 the API accepts pages from `1` to `1000` and up to `100` results per page. The
 response includes GitHub's total result count and normalized issue data.
 
+## Fetch issue comments
+
+```text
+GET /api/issues/{owner}/{repo}/{number}/comments?page=1&perPage=100
+```
+
+`page` defaults to `1` and accepts values from `1` to `1000`. `perPage` defaults
+to `100` and accepts values from `1` to `100`. The response contains one page of
+normalized comments; increase `page` to retrieve subsequent comments.
+
 Run the test suite with `npm test`.
