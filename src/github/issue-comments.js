@@ -1,11 +1,19 @@
+import { Octokit } from '@octokit/rest';
+
 export function createIssueComments(client) {
-  return async function getIssueComments({ owner, repo, number }) {
+  return async function getIssueComments({
+    owner,
+    repo,
+    number,
+    page = 1,
+    perPage = 100,
+  }) {
     const response = await client.rest.issues.listComments({
       owner,
       repo,
       issue_number: number,
-      page: 1,
-      per_page: 100,
+      page,
+      per_page: perPage,
     });
 
     return response.data.map((comment) => ({
@@ -18,3 +26,9 @@ export function createIssueComments(client) {
     }));
   };
 }
+
+const octokit = new Octokit(
+  process.env.GITHUB_TOKEN ? { auth: process.env.GITHUB_TOKEN } : {}
+);
+
+export const getGitHubIssueComments = createIssueComments(octokit);

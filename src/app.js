@@ -1,5 +1,6 @@
 import express from 'express';
 import { z } from 'zod';
+import { getGitHubIssueComments } from './github/issue-comments.js';
 import { getGitHubIssueDetails } from './github/issue-details.js';
 import { searchGitHubIssues } from './github/issue-search.js';
 
@@ -26,9 +27,15 @@ const searchQuerySchema = z.object({
   perPage: z.coerce.number().int().min(1).max(100).default(20),
 });
 
+const issueCommentsQuerySchema = z.object({
+  page: z.coerce.number().int().min(1).max(1000).default(1),
+  perPage: z.coerce.number().int().min(1).max(100).default(100),
+});
+
 export function createApp({
   searchIssues = searchGitHubIssues,
   getIssueDetails = getGitHubIssueDetails,
+  getIssueComments = getGitHubIssueComments,
 } = {}) {
   const app = express();
 
@@ -87,6 +94,30 @@ export function createApp({
       }
     }
   );
+
+  app.get('/api/issues/:owner/:repo/:number/comments', async (request, response, next) => {
+    const parsedParams = issueDetailsParamsSchema.safeParse(request.params);
+    if (!parsedParams.success) return response.status(400).json({
+      error: {
+        code: 'INVALID_ISSUE_PARAMETERS',
+        message: 'Provide a valid repository owner, name, and issue number.',
+        details: parsedParams.error.issues.map(({ path, message }) => ({ field: path.join('.'), message })),
+      },
+    });
+
+    const parsedQuery = issueCommentsQuerySchema.safeParse(request.query);
+    if (!parsedQuery.success) return response.status(400).json({
+      error: {
+        code: 'INVALID_COMMENT_PAGINATION',
+        message: 'Provide valid page and perPage values.',
+        details: parsedQuery.error.issues.map(({ path, message }) => ({ field: path.join('.'), message })),
+      },
+    });
+
+    try {
+      return response.json(await getIssueComments({ ...parsedParams.data, ...parsedQuery.data }));
+    } catch (error) { return next(error); }
+  });
 
   app.use((error, request, response, next) => {
     if (response.headersSent) {

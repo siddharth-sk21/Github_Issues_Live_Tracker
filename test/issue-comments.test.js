@@ -1,6 +1,13 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import { createApp } from '../src/app.js';
 import { createIssueComments } from '../src/github/issue-comments.js';
+
+function listen(app) {
+  return new Promise((resolve) => {
+    const server = app.listen(0, () => resolve(server));
+  });
+}
 
 test('fetches and normalizes issue comments', async () => {
   let requestParameters;
@@ -41,4 +48,33 @@ test('fetches and normalizes issue comments', async () => {
       url: comment.html_url,
     },
   ]);
+});
+
+test('forwards requested comment pagination to GitHub', async () => {
+  let requestParameters;
+  const listComments = async (parameters) => {
+    requestParameters = parameters;
+    return { data: [] };
+  };
+  const getComments = createIssueComments({
+    rest: { issues: { listComments } },
+  });
+
+  await getComments({ owner: 'acme', repo: 'app', number: 42, page: 2, perPage: 25 });
+  assert.equal(requestParameters.page, 2);
+  assert.equal(requestParameters.per_page, 25);
+});
+
+test('returns comments from the comments endpoint', async (context) => {
+  const comments = [{ id: 7, author: 'dev', body: 'I can take this' }];
+  const server = await listen(
+    createApp({ getIssueComments: async () => comments })
+  );
+  context.after(() => server.close());
+  const response = await fetch(
+    `http://127.0.0.1:${server.address().port}/api/issues/acme/app/42/comments`
+  );
+
+  assert.equal(response.status, 200);
+  assert.deepEqual(await response.json(), comments);
 });
