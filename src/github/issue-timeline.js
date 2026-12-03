@@ -1,0 +1,48 @@
+import { Octokit } from '@octokit/rest';
+
+function normalizeTimelineEvent(event) {
+  if (event.event !== 'cross-referenced' || !event.source?.issue) {
+    return event;
+  }
+
+  const issue = event.source.issue;
+  return {
+    event: event.event,
+    createdAt: event.created_at,
+    actor: event.actor?.login ?? null,
+    linkedIssue: {
+      number: issue.number,
+      title: issue.title,
+      state: issue.state,
+      url: issue.html_url,
+      pullRequestUrl: issue.pull_request?.html_url ?? null,
+      mergedAt: issue.pull_request?.merged_at ?? null,
+    },
+  };
+}
+
+export function createIssueTimeline(client) {
+  return async function getIssueTimeline({
+    owner,
+    repo,
+    number,
+    page = 1,
+    perPage = 100,
+  }) {
+    const response = await client.rest.issues.listEventsForTimeline({
+      owner,
+      repo,
+      issue_number: number,
+      page,
+      per_page: perPage,
+    });
+
+    return response.data.map(normalizeTimelineEvent);
+  };
+}
+
+const octokit = new Octokit(
+  process.env.GITHUB_TOKEN ? { auth: process.env.GITHUB_TOKEN } : {}
+);
+
+export const getGitHubIssueTimeline = createIssueTimeline(octokit);
