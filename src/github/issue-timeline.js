@@ -1,24 +1,33 @@
 import { Octokit } from '@octokit/rest';
 
 function normalizeTimelineEvent(event) {
-  if (event.event !== 'cross-referenced' || !event.source?.issue) {
-    return event;
+  if (event.event === 'assigned' || event.event === 'unassigned') {
+    return {
+      event: event.event,
+      createdAt: event.created_at,
+      actor: event.actor?.login ?? null,
+      assignee: event.assignee?.login ?? null,
+    };
   }
 
-  const issue = event.source.issue;
-  return {
-    event: event.event,
-    createdAt: event.created_at,
-    actor: event.actor?.login ?? null,
-    linkedIssue: {
-      number: issue.number,
-      title: issue.title,
-      state: issue.state,
-      url: issue.html_url,
-      pullRequestUrl: issue.pull_request?.html_url ?? null,
-      mergedAt: issue.pull_request?.merged_at ?? null,
-    },
-  };
+  if (event.event === 'cross-referenced' && event.source?.issue) {
+    const issue = event.source.issue;
+    return {
+      event: event.event,
+      createdAt: event.created_at,
+      actor: event.actor?.login ?? null,
+      linkedIssue: {
+        number: issue.number,
+        title: issue.title,
+        state: issue.state,
+        url: issue.html_url,
+        pullRequestUrl: issue.pull_request?.html_url ?? null,
+        mergedAt: issue.pull_request?.merged_at ?? null,
+      },
+    };
+  }
+
+  return event;
 }
 
 export function createIssueTimeline(client) {

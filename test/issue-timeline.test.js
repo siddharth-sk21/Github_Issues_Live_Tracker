@@ -1,6 +1,13 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import { createApp } from '../src/app.js';
 import { createIssueTimeline } from '../src/github/issue-timeline.js';
+
+function listen(app) {
+  return new Promise((resolve) => {
+    const server = app.listen(0, () => resolve(server));
+  });
+}
 
 test('forwards timeline pagination to GitHub', async () => {
   let requestParameters;
@@ -51,4 +58,29 @@ test('normalizes assigned events to actor and assignee logins', async () => {
   };
   const result = await createIssueTimeline(client)({ owner: 'acme', repo: 'app', number: 42 });
   assert.deepEqual(result, [{ event: 'assigned', createdAt: event.created_at, actor: 'maintainer', assignee: 'contributor' }]);
+});
+
+test('normalizes unassigned events to actor and assignee logins', async () => {
+  const event = {
+    event: 'unassigned', created_at: '2026-11-10T09:30:00Z',
+    actor: { login: 'maintainer' }, assignee: { login: 'contributor' },
+  };
+  const client = {
+    rest: { issues: { listEventsForTimeline: async () => ({ data: [event] }) } },
+  };
+  const result = await createIssueTimeline(client)({ owner: 'acme', repo: 'app', number: 42 });
+  assert.deepEqual(result, [{ event: 'unassigned', createdAt: event.created_at, actor: 'maintainer', assignee: 'contributor' }]);
+});
+
+test('forwards pagination and returns events from the timeline endpoint', async (context) => {
+  const events = [{ event: 'assigned', actor: 'maintainer', assignee: 'contributor' }];
+  let parameters;
+  const server = await listen(createApp({
+    getIssueTimeline: async (input) => { parameters = input; return events; },
+  }));
+  context.after(() => server.close());
+  const response = await fetch(`http://127.0.0.1:${server.address().port}/api/issues/acme/app/42/timeline?page=2&perPage=25`);
+  assert.equal(response.status, 200);
+  assert.deepEqual(parameters, { owner: 'acme', repo: 'app', number: 42, page: 2, perPage: 25 });
+  assert.deepEqual(await response.json(), events);
 });
