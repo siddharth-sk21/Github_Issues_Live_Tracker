@@ -29,4 +29,14 @@ GET /api/issues/{owner}/{repo}/{number}/comments?page=1&perPage=100
 to `100` and accepts values from `1` to `100`. The response contains one page of
 normalized comments; increase `page` to retrieve subsequent comments.
 
+## Fetch issue timeline
+
+```text
+GET /api/issues/{owner}/{repo}/{number}/timeline?page=1&perPage=100
+```
+
+Pagination defaults to page `1` and `100` events per page; `page` is limited to
+`1000` and `perPage` to `100`. Common event types are normalized; other events
+return generic event, timestamp, and actor data. Request later pages as needed.
+
 Run the test suite with `npm test`.
