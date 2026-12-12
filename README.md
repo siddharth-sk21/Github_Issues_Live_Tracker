@@ -9,6 +9,11 @@ The server listens on port `3000` by default; set `PORT` to change it.
 personal access token through this environment variable increases the API rate
 limit. Do not commit the token.
 
+The Gemini readiness guard requires `GOOGLE_CLOUD_PROJECT`,
+`GOOGLE_CLOUD_LOCATION`, `GEMINI_MODEL`, `GEMINI_ZDR_CONFIRMED=true`, and
+`GEMINI_CACHING_DISABLED=true`. The last two are operator confirmations, not
+automated verification of Google Cloud settings; this guard does not make calls.
+
 ## Search open issues
 
 ```text

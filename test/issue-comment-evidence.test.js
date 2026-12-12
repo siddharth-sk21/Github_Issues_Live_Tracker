@@ -1,6 +1,11 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { createIssueCommentEvidenceScanner, getEvidenceFreshness } from '../src/github/issue-comment-evidence.js';
+import {
+  createIssueCommentEvidenceScanner,
+  createCommentCandidateAnalyzer,
+  getEvidenceFreshness,
+  validateCommentCandidates,
+} from '../src/github/issue-comment-evidence.js';
 
 test('scans comment pages until it reaches the 90-day cutoff', async () => {
   const requestedPages = [];
@@ -40,4 +45,72 @@ test('labels evidence at exact 30-day and 90-day freshness boundaries', () => {
   assert.equal(getEvidenceFreshness(daysAgo(30, 1), now), 'aging');
   assert.equal(getEvidenceFreshness(daysAgo(90), now), 'aging');
   assert.equal(getEvidenceFreshness(daysAgo(90, 1), now), 'stale');
+});
+
+test('keeps only candidates whose exact quote exists in the source comment', () => {
+  const comments = [{
+    id: 7, author: 'dev', createdAt: '2026-11-20', freshness: 'recent',
+    body: "I'll take this issue",
+  }];
+  const candidates = [
+    { commentIndex: 0, category: 'commitment', quote: "I'll take this issue", author: 'forged' },
+    { commentIndex: 0, category: 'commitment', quote: 'I will take this issue' },
+  ];
+  assert.deepEqual(validateCommentCandidates(candidates, comments), [{
+    commentIndex: 0, category: 'commitment', quote: "I'll take this issue",
+    author: 'dev', createdAt: '2026-11-20', freshness: 'recent',
+  }]);
+});
+
+test('discards candidates with invalid comment indexes or categories', () => {
+  const comments = [{ body: 'I started working on this' }];
+  const candidates = [
+    { commentIndex: 1, category: 'commitment', quote: 'working on this' },
+    { commentIndex: 0, category: 'ownership', quote: 'working on this' },
+  ];
+  assert.deepEqual(validateCommentCandidates(candidates, comments), []);
+});
+
+test('rejects malformed top-level candidate output', () => {
+  assert.throws(
+    () => validateCommentCandidates(null, []),
+    { name: 'TypeError', message: 'Candidates must be an array.' }
+  );
+});
+
+test('distinguishes an empty result from malformed analyzer output', async () => {
+  const comments = [{ body: 'No detected claim' }];
+  const analyze = (output) => createCommentCandidateAnalyzer(
+    async () => output, { maxCommentsPerChunk: 1 }
+  )(comments);
+  assert.deepEqual(await analyze([]), { status: 'complete', candidates: [] });
+  assert.deepEqual(await analyze(null), { status: 'unavailable', candidates: [] });
+});
+
+test('analyzes all comments in bounded text-only chunks', async () => {
+  const comments = [
+    { body: 'I will take this', author: 'dev', createdAt: '2026-12-01' },
+    { body: 'I can handle it', author: 'sam', createdAt: '2026-12-02' },
+    { body: 'I started work', author: 'lee', createdAt: '2026-12-03' },
+  ];
+  const sent = [];
+  const analyze = createCommentCandidateAnalyzer(async (chunk) => {
+    sent.push(chunk);
+    return [{ commentIndex: chunk[0].index, category: 'commitment', quote: chunk[0].text }];
+  }, { maxCommentsPerChunk: 2 });
+  const result = await analyze(comments);
+  assert.deepEqual(sent, [[{ index: 0, text: comments[0].body }, { index: 1, text: comments[1].body }], [{ index: 2, text: comments[2].body }]]);
+  assert.equal(result.status, 'complete');
+  assert.equal(result.candidates.length, 2);
+});
+
+test('keeps completed chunk candidates and marks detection incomplete on failure', async () => {
+  const comments = [{ body: 'I will take this' }, { body: 'I am working on it' }];
+  const analyze = createCommentCandidateAnalyzer(async (chunk) => {
+    if (chunk[0].index === 1) throw new Error('Provider unavailable');
+    return [{ commentIndex: 0, category: 'commitment', quote: comments[0].body }];
+  }, { maxCommentsPerChunk: 1 });
+  const result = await analyze(comments);
+  assert.equal(result.status, 'incomplete');
+  assert.equal(result.candidates.length, 1);
 });

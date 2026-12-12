@@ -1,6 +1,54 @@
 const COMMENT_WINDOW_DAYS = 90;
 const COMMENTS_PER_PAGE = 100;
 const DAY_MS = 86400000;
+const CANDIDATE_CATEGORIES = new Set([
+  'commitment',
+  'conditional_offer',
+  'progress_update',
+]);
+
+export function validateCommentCandidates(candidates, comments) {
+  if (!Array.isArray(candidates)) throw new TypeError('Candidates must be an array.');
+  return candidates.filter((candidate) => {
+    if (!candidate || typeof candidate !== 'object') return false;
+    const { commentIndex, category, quote } = candidate;
+    return Number.isInteger(commentIndex) &&
+      typeof comments[commentIndex]?.body === 'string' &&
+      CANDIDATE_CATEGORIES.has(category) &&
+      typeof quote === 'string' &&
+      quote.length > 0 &&
+      comments[commentIndex].body.includes(quote);
+  }).map(({ commentIndex, category, quote }) => {
+    const comment = comments[commentIndex];
+    return {
+      commentIndex, category, quote, author: comment.author ?? null,
+      createdAt: comment.createdAt,
+      freshness: comment.freshness ?? getEvidenceFreshness(comment.createdAt),
+    };
+  });
+}
+
+export function createCommentCandidateAnalyzer(analyzeChunk, { maxCommentsPerChunk }) {
+  if (!Number.isInteger(maxCommentsPerChunk) || maxCommentsPerChunk < 1) {
+    throw new RangeError('maxCommentsPerChunk must be a positive integer.');
+  }
+  return async function analyzeComments(comments) {
+    const candidates = [];
+    for (let start = 0; start < comments.length; start += maxCommentsPerChunk) {
+      const chunk = comments.slice(start, start + maxCommentsPerChunk)
+        .map((comment, offset) => ({ index: start + offset, text: comment.body }));
+      let output;
+      try {
+        output = await analyzeChunk(chunk);
+      } catch {
+        return { status: 'incomplete', candidates };
+      }
+      if (!Array.isArray(output)) return { status: 'unavailable', candidates };
+      candidates.push(...validateCommentCandidates(output, comments));
+    }
+    return { status: 'complete', candidates };
+  };
+}
 
 export function getEvidenceFreshness(createdAt, now = new Date()) {
   const age = now.getTime() - new Date(createdAt).getTime();
