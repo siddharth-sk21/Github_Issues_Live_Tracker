@@ -37,6 +37,8 @@ test('fetches and normalizes issue comments', async () => {
     issue_number: 42,
     page: 1,
     per_page: 100,
+    sort: 'created',
+    direction: 'desc',
   });
   assert.deepEqual(result, [
     {

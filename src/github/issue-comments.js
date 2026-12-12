@@ -14,6 +14,8 @@ export function createIssueComments(client) {
       issue_number: number,
       page,
       per_page: perPage,
+      sort: 'created',
+      direction: 'desc',
     });
 
     return response.data.map((comment) => ({
