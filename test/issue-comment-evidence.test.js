@@ -3,6 +3,7 @@ import test from 'node:test';
 import {
   createIssueCommentEvidenceScanner,
   createCommentCandidateAnalyzer,
+  createIssueCommentEvidenceService,
   getEvidenceFreshness,
   validateCommentCandidates,
 } from '../src/github/issue-comment-evidence.js';
@@ -36,6 +37,25 @@ test('preserves collected comments and marks coverage incomplete on page failure
   assert.equal(result.coverage.complete, false);
   assert.equal(result.coverage.scannedPages, 1);
   assert.equal(result.coverage.failedPage, 2);
+});
+
+test('analyzes collected comments while preserving incomplete scan coverage', async () => {
+  let submitted;
+  const getEvidence = createIssueCommentEvidenceService(async ({ page }) => {
+    if (page === 2) throw new Error('GitHub unavailable');
+    return [{ id: 1, author: 'dev', body: 'I will take this', createdAt: '2026-11-20' }];
+  }, async (chunk) => {
+    submitted = chunk;
+    return [{ commentIndex: 0, category: 'commitment', quote: 'I will take this' }];
+  }, { maxCommentsPerChunk: 10 });
+  const result = await getEvidence({
+    owner: 'acme', repo: 'app', number: 42, now: new Date('2026-12-01T00:00:00Z'),
+  });
+
+  assert.deepEqual(submitted, [{ index: 0, text: 'I will take this' }]);
+  assert.equal(result.coverage.complete, false);
+  assert.equal(result.detection.status, 'complete');
+  assert.equal(result.detection.candidates[0].author, 'dev');
 });
 
 test('labels evidence at exact 30-day and 90-day freshness boundaries', () => {

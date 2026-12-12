@@ -1,11 +1,9 @@
+import { COMMENT_CANDIDATE_CATEGORIES } from '../gemini-contract.js';
+
 const COMMENT_WINDOW_DAYS = 90;
 const COMMENTS_PER_PAGE = 100;
 const DAY_MS = 86400000;
-const CANDIDATE_CATEGORIES = new Set([
-  'commitment',
-  'conditional_offer',
-  'progress_update',
-]);
+const CANDIDATE_CATEGORIES = new Set(COMMENT_CANDIDATE_CATEGORIES);
 
 export function validateCommentCandidates(candidates, comments) {
   if (!Array.isArray(candidates)) throw new TypeError('Candidates must be an array.');
@@ -47,6 +45,15 @@ export function createCommentCandidateAnalyzer(analyzeChunk, { maxCommentsPerChu
       candidates.push(...validateCommentCandidates(output, comments));
     }
     return { status: 'complete', candidates };
+  };
+}
+
+export function createIssueCommentEvidenceService(fetchComments, analyzeChunk, options) {
+  const scanComments = createIssueCommentEvidenceScanner(fetchComments);
+  const analyzeComments = createCommentCandidateAnalyzer(analyzeChunk, options);
+  return async function getIssueCommentEvidence(issue) {
+    const scanned = await scanComments(issue);
+    return { ...scanned, detection: await analyzeComments(scanned.comments) };
   };
 }
 
