@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import { createGeminiAnalyzer, createGeminiClient } from '../src/gemini-client.js';
 import { getGeminiConfig } from '../src/gemini-config.js';
 
 const readyEnv = {
@@ -18,4 +19,10 @@ test('returns normalized model routing settings after confirmations', () => {
   assert.deepEqual(getGeminiConfig(readyEnv), {
     projectId: 'tracker-project', location: 'us-central1', model: 'gemini-model',
   });
+});
+
+test('creates a Vertex SDK client only after readiness checks', () => {
+  assert.ok(createGeminiClient(readyEnv));
+  assert.equal(typeof createGeminiAnalyzer(readyEnv), 'function');
+  assert.throws(() => createGeminiClient({ ...readyEnv, GEMINI_ZDR_CONFIRMED: 'false' }), /ZDR/);
 });

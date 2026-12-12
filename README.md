@@ -13,6 +13,8 @@ The Gemini readiness guard requires `GOOGLE_CLOUD_PROJECT`,
 `GOOGLE_CLOUD_LOCATION`, `GEMINI_MODEL`, `GEMINI_ZDR_CONFIRMED=true`, and
 `GEMINI_CACHING_DISABLED=true`. The last two are operator confirmations, not
 automated verification of Google Cloud settings; this guard does not make calls.
+When connected, the model contract will send only comment indexes and text and
+request exact-quote evidence in the three agreed categories, without a verdict.
 
 ## Search open issues
 
